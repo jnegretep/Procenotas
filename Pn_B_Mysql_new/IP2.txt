@@ -1,0 +1,5 @@
+DRIVER={MySQL ODBC 3.51 Driver};
+port=3306;
+server=186.119.93.151;
+uid=PNJoseLuis;
+pwd=PN12344321

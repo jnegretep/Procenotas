@@ -1,0 +1,4 @@
+Consultas inteligente.
+
+Para realizar la consulta primero escogeremos las tablas con campos principal, pra saber con quien relacionarlas 
+y así visualizar los campos........

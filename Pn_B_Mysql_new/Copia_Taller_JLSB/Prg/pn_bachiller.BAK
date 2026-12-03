@@ -1,0 +1,310 @@
+clear all
+Clear Screen
+**********************************************
+public ConnMysql,Entrada,cClave,cNomUsua,cCedUsua,cSede,cSedeCompleta,VerBarra
+LOCAL nResul,nResu
+VerBarra=.T.
+*cSede="" && solo el nombre
+cSedeCompleta=""
+_Screen.Caption="Boletin Dec. 1290"
+_Screen.Icon=CURDIR()+"\Img\Note17.ico"
+_Screen.WindowState= 2
+_Screen.AddObject("fondo","Image")
+_Screen.fondo.Stretch = 2
+_Screen.fondo.Width = _Screen.Width
+_Screen.fondo.Height = _Screen.Height
+_Screen.fondo.Picture=curdir()+"\Img\Fondo.Jpg"
+_Screen.fondo.Visible=.T.
+set century on
+set deleted on
+set safe off
+set talk off 
+set clock status 
+set exclusive off
+on error do errores with error(), message(),message(1), program(),lineno()
+Set procedure to curdir()+"\Prg\Validacion" 
+Set procedure to curdir()+"\Prg\Rutina"additive
+Set procedure to curdir()+"\Prg\Convertir" Additive
+public estadobar,cNomTablabusq,cNomcampobusq,cNomorderbusq,cTablaEli,cCampoEli,cValorEli,cEtiqB,nAnular,nRegistro,;
+       nRegImp,nReg,nDele,lForm,Per,cPla,cPlanilla,codMater,nCont,lHorDocent,lHDocent,cCambiaMateria,cJor,cGra,nVersPN,lRetorno
+lForm=""
+nVersPN=2 && Version de ProceNota Tener en cuenta cada vez que se gerere un  nuevo ejecutable--- se incrementa +1
+** Conexion con MySql
+WAIT WINDOW "Espere mientra se realiza la conexión con la base de datos" AT 22,60 NOCLEAR TIMEOUT 1
+lcStringCnxLocal=FILETOSTR("IP.txt")
+SQLSETPROP(0,"DispLogin" , 3 )
+ConnMysql = SQLSTRINGCONNECT(lcStringCnxLocal)
+IF ConnMysql > 0
+	Cmd=SQLEXEC(ConnMysql,"CREATE DATABASE IF NOT EXISTS PN_Bachiller")
+	IF cmd > 0
+		** Abrir la base de Datos
+		CmdBD=SQLEXEC(ConnMysql,"USe PN_Bachiller")
+		IF CmdBD>0
+			**Crea la tabla si no existe
+			***Llamarla una sola vez para no generar indice repetido
+			nControl=SQLEXEC(ConnMysql,"Select * from Empresa","Cur_Empresa")
+			IF nControl<=0
+				**** Por sopecha Quita el archivo  
+				*WAIT WINDOW "Espere mientra se crea Base de Datos y Tablas" AT 22,60 NOCLEAR TIMEOUT 1
+				*CreaTabla()
+			ELSE
+				Wait Clear
+			Endif
+		ELSE
+			Wait Clear
+			MESSAGEBOX("Error al abrir la Base de Datos",16,"Error MySql")
+			RETURN .F.		
+		Endif	
+	ELSE 
+		WAIT Clear
+		MESSAGEBOX("Error al crear la Base de Datos",16,"Error MySql")
+	Endif	
+ELSE
+	Wait Clear
+	MESSAGEBOX("Fallo en la Conexión",16,"Conexión con MySql")
+	RETURN .F.
+ENDIF
+CURSORSETPROP("MapBinary", .T., 0) && instruccion para mostra el contenido del campo blob, 
+*** Si no exite el logo de la empresa
+IF !FILE(CURDIR()+"\Img\Fotos\Logo.Jpg")
+    nResul=SQLEXEC(ConnMysql,"Select * from Empresa","Cur_Empresa")
+	IF nResul>0
+		** copia la imagen a la carpeta fotos
+		STRTOFILE(cur_empresa.logo,CURDIR()+"\Img\Fotos\Logo.Jpg")
+	ENDIF
+Endif   
+&& Optimizar las tablas
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE ConsecDetPago")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE Detallepago")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE DetCartMat")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE Empresa")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE Inscripcion")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE Matricula")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE Nota")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE PagoMatric")
+SQLEXEC(ConnMysql,"OPTIMIZE TABLE usuarios")
+***** (1)
+SQLEXEC(ConnMysql,"Select * from Acta_Grad where sede=?cSede","Cur_Acta_Grad")
+INDEX on Cur_Acta_Grad.ActaNro TAG ActaNro
+***** (2)
+SQLEXEC(ConnMysql,"Select * from Areas","Cur_Areas")
+INDEX on Cur_Areas.NomArea TAG NomArea
+***** (3)
+SQLEXEC(ConnMysql,"Select * from Area_Asig","Cur_Area_Asig")
+***** (4)
+SQLEXEC(ConnMysql,"Select * from Asignatura","Cur_Asignatura")
+INDEX on Cur_Asignatura.CodAsig TAG CodAsig
+***** (5)
+SQLEXEC(ConnMysql,"Select * from Asign_Maestra","Cur_Asign_Maestra")
+***** (6)
+SQLEXEC(ConnMysql,"Select * from Asist_Profesor","Cur_Asist_Profesor")
+***** (7)
+SQLEXEC(ConnMysql,"Select * from CajaMenor","Cur_CajaMenor")
+INDEX on Cur_CajaMenor.Consec TAG Consec
+***** (8)
+SQLEXEC(ConnMysql,"Select * from Caj_Vent_Mod","Cur_Caj_Vent_Mod")
+***** (9)
+SQLEXEC(ConnMysql,"Select * from CargaAcadProf","Cur_CargaAcadProf")
+***** (10)
+SQLEXEC(ConnMysql,"Select * from Cargo","Cur_Cargo")
+INDEX on Cur_Cargo.Cedula TAG Cedula
+INDEX on Cur_Cargo.NroMat TAG NroMat
+INDEX on Cur_Cargo.NroCargo TAG NroCargo
+***** (11)
+SQLEXEC(ConnMysql,"Select * from Certificados","Cur_Certificados")
+INDEX on Cur_Certificados.Cedula TAG Cedula
+INDEX on Cur_Certificados.ReciboNro TAG ReciboNro
+***** (12)
+SQLEXEC(ConnMysql,"Select * from Conceptos","Cur_Conceptos")
+INDEX on Cur_Conceptos.CodConcep TAG CodConcep
+INDEX on Cur_Conceptos.DesConcep TAG Desconcep
+***** (13)
+SQLEXEC(ConnMysql,"Select * from ConfExamenes","Cur_ConfExamenes")
+***** (14)
+SQLEXEC(ConnMysql,"Select * from ConfVlr_Concep","Cur_ConfVlr_Concep")
+***** (15)
+SQLEXEC(ConnMysql,"Select * from Conf_Valores","Cur_Conf_Valores")
+***** (16)
+SQLEXEC(ConnMysql,"Select * from Conf_V_Bas","Cur_Conf_V_Bas")
+***** (17)
+SQLEXEC(ConnMysql,"Select * from Conf_V_Mat","Cur_Conf_V_Mat")
+***** (18)
+SQLEXEC(ConnMysql,"Select * from Consc_Prei","Cur_Consc_Prei")
+***** (19)
+SQLEXEC(ConnMysql,"Select * from ConsecDetPago","Cur_ConsecDetPago")
+INDEX on Cur_ConsecDetPago.ReciboNro TAG ReciboNro
+***** (20)
+SQLEXEC(ConnMysql,"Select * From ContFotoC","Cur_ContFotoC")
+***** (21)
+SQLEXEC(ConnMysql,"Select * from DescEspec","Cur_DescEspec")
+***** (22)
+SQLEXEC(ConnMysql,"Select * from DetallePago","Cur_DetallePago")
+INDEX on Cur_DetallePago.Cedula TAG Cedula
+INDEX on Cur_DetallePago.NroMat TAG NroMat
+INDEX on Cur_DetallePago.NroRec TAG NroMat
+INDEX on Cur_DetallePago.ReciboNro TAG ReciboNro
+***** (23)
+SQLEXEC(ConnMysql,"Select * from DetalleRXP","Cur_DetalleRXP")&& detalleRXporcentaje
+***** (24)
+SQLEXEC(ConnMysql,"Select * from DetCartMat","Cur_DetCartMat")
+INDEX on Cur_DetCartMat.Cedula TAG Cedula
+INDEX on Cur_DetCartMat.NroMat TAG NroMat
+INDEX on Cur_DetCartMat.NroPlanilla TAG NroPlanill
+INDEX on Cur_DetCartMat.CodConcep TAG CodConcep	
+***** (25)
+SQLEXEC(ConnMysql,"Select * from DetNomina","Cur_DetNomina")
+***** (26)
+SQLEXEC(ConnMysql,"Select * from DetPrestDoc","Cur_DetPrestDoc")
+***** (27)
+SQLEXEC(ConnMysql,"Select * from Det_Acta_Grad","Cur_Det_Acta_Grad")
+***** (28)
+SQLEXEC(ConnMysql,"Select * from Det_CajMenor","Cur_Det_CajMenor")
+***** (29)
+SQLEXEC(ConnMysql,"Select * From Det_FCopiadora","Cur_Det_FCopiadora")
+***** (30)
+SQLEXEC(ConnMysql,"Select * from Det_RegDiploma","Cur_Det_RegDiploma")
+***** (31)
+SQLEXEC(ConnMysql,"Select * from Det_Vent_Mod","Cur_Det_Vent_Mod")
+***** (32)
+SQLEXEC(ConnMysql,"Select * from Egresados where sede=?cSede","Cur_Egresados")
+INDEX on Cur_Egresados.Cedula TAG Cedula
+INDEX on Cur_Egresados.NroMat TAG NroMat
+INDEX on Cur_Egresados.ApeNom TAG ApeNom
+INDEX on Cur_Egresados.NroMatSem TAG NroMatSem
+INDEX on Cur_Egresados.NroPlanilla TAG NroPlanill
+INDEX on Cur_Egresados.FecMat TAG FecMat
+***** (33)
+SQLEXEC(ConnMysql,"Select * from Egres_CajGral","Cur_Egres_CajGral")
+***** (34)
+SQLEXEC(ConnMysql,"Select * from Empresa","Cur_Empresa")
+***** (35)
+SQLEXEC(ConnMysql,"Select * from Fase_Asign","Cur_Fase_Asign")
+***** (36)
+SQLEXEC(ConnMysql,"Select * from Hor_Docentes","Cur_Hor_Docentes")
+***** (37)
+SQLEXEC(ConnMysql,"Select * from Inscripcion where sede=?cSede","Cur_Inscripcion")
+INDEX on Cur_Inscripcion.Cedula TAG Cedula
+INDEX on Cur_Inscripcion.Apellidos TAG Apellidos
+INDEX on Cur_Inscripcion.Nombre TAG Nombre
+INDEX on Cur_Inscripcion.Apellidos+Cur_Inscripcion.Nombre TAG ApeNom
+***** (38)
+SQLEXEC(ConnMysql,"Select * from LogrosComp","Cur_LogrosComp")
+***** (39)
+SQLEXEC(ConnMysql,"Select * from Matricula","Cur_Matricula")
+INDEX on Cur_Matricula.ApeNom TAG ApeNom
+INDEX on Cur_Matricula.Cedula TAG Cedula
+INDEX on Cur_Matricula.NroMat TAG NroMat
+INDEX on Cur_Matricula.NroPlanilla TAG NroPlanill
+INDEX on Cur_Matricula.Codigo TAG Codigo
+INDEX on Cur_Matricula.FechaMat TAG FechaMat
+***** (40)
+SQLEXEC(ConnMysql,"Select * from Memorandos","Cur_Memorandos")
+INDEX on Cur_Memorandos.Cedula TAG Cedula
+INDEX on Cur_Memorandos.ApeNom TAG ApeNom
+INDEX on Cur_Memorandos.PlanilMemo TAG PlanilMemo
+INDEX on Cur_Memorandos.NroMemo TAG NroMemo
+***** (41)
+SQLEXEC(ConnMysql,"Select * from Movimiento","Cur_Movimiento")
+INDEX on Cur_Movimiento.Cedula TAG Cedula
+INDEX on Cur_Movimiento.NroMat TAG NroMat
+INDEX on Cur_Movimiento.NMov TAG NMov
+***** (42)
+SQLEXEC(ConnMysql,"Select * from Nomina","Cur_Nomina")
+INDEX on Cur_Nomina.NominaNro TAG NominaNro
+***** (43)
+SQLEXEC(ConnMysql,"Select * from Nota","Cur_Nota")
+***** (44)
+SQLEXEC(ConnMysql,"Select * from NotaSab","Cur_NotaSab")
+***** (45)
+SQLEXEC(ConnMysql,"Select * from observestud","Cur_observestud")
+INDEX on Cur_observestud.Cedula TAG Cedula
+***** (46)
+SQLEXEC(ConnMysql,"Select * from observestud2","Cur_observestud2")
+INDEX on Cur_observestud2.Cedula TAG Cedula
+INDEX on Cur_observestud2.NroObserv TAG NroObserv
+***** (47)
+SQLEXEC(ConnMysql,"Select * from observestud3","Cur_observestud3")
+INDEX on Cur_observestud3.Cedula TAG Cedula
+INDEX on Cur_observestud3.NroObserv TAG NroObserv
+***** (48)
+SQLEXEC(ConnMysql,"Select * from observestud4","Cur_observestud4")
+INDEX on Cur_observestud4.Cedula TAG Cedula
+INDEX on Cur_observestud4.NroObserv TAG NroObserv
+***** (49)
+SQLEXEC(ConnMysql,"Select * from observestud5","Cur_observestud5")
+INDEX on Cur_observestud5.Cedula TAG Cedula
+INDEX on Cur_observestud5.NroObserv TAG NroObserv
+***** (50)
+SQLEXEC(ConnMysql,"Select * from ObservFaltas","Cur_ObservFaltas")	
+***** (51)
+SQLEXEC(ConnMysql,"Select * from OtroCopia","Cur_OtroCopia")
+***** (52)
+SQLEXEC(ConnMysql,"Select * from PagoLiq","Cur_PagoLiq")
+INDEX on Cur_PagoLiq.LiqNro TAG LiqNro
+***** (53)
+SQLEXEC(ConnMysql,"Select * from PagoMatric","Cur_PagoMatric")
+INDEX on Cur_PagoMatric.Cedula TAG Cedula
+INDEX on Cur_PagoMatric.NroMat TAG NroMat
+***** (54)
+SQLEXEC(ConnMysql,"Select * from Pla_Mood_Recup","Cur_Pla_Mood_Recup")
+***** (55)
+SQLEXEC(ConnMysql,"Select * from PrestDocentes where sede=?cSede","Cur_PrestDocentes")
+INDEX on Cur_PrestDocentes.NroPrest TAG NroPrest
+***** (56)
+SQLEXEC(ConnMysql,"Select * from Profesor where sede=?cSede","Cur_Profesor")
+INDEX on Cur_Profesor.IdProf TAG IdProf
+INDEX on Cur_Profesor.NomApe TAG NomApe
+***** (57)
+SQLEXEC(ConnMysql,"Select * from Program_E","Cur_Program_E") && manejar los ciclo cursos y otros tabla New	 
+***** (58)
+SQLEXEC(ConnMysql,"Select * from PromoCopTaller","Cur_PromoCopTaller")
+***** (59)
+SQLEXEC(ConnMysql,"Select * from Public_Comp","Cur_Public_Comp")
+INDEX on Cur_Public_Comp.Consecutivo TAG Consec
+***** (60)
+SQLEXEC(ConnMysql,"Select * from RecaxCaja","Cur_RecaxCaja")
+***** (61)
+SQLEXEC(ConnMysql,"Select * from RegAsistDocent","Cur_RegAsistDocent")
+***** (62)
+SQLEXEC(ConnMysql,"Select * from RegAsistencia","Cur_RegAsistencia")
+***** (63)
+SQLEXEC(ConnMysql,"Select * from RegDiploma where sede=?cSede","Cur_RegDiploma")
+INDEX on Cur_RegDiploma.LibroNro TAG LibroNro
+***** (64)
+SQLEXEC(ConnMysql,"Select * from Reg_Documentos","Cur_Reg_Documentos")
+INDEX on Cur_Reg_Documentos.Cedula TAG Cedula
+***** (65)
+SQLEXEC(ConnMysql,"Select * from Reg_Fase","Cur_Reg_Fase")
+***** (66)
+SQLEXEC(ConnMysql,"Select * from Reg_Rectoral","Cur_Reg_Rectoral")
+***** (67)
+SQLEXEC(ConnMysql,"Select * from Reg_Semana","Cur_Reg_Semana")
+INDEX on Cur_Reg_Semana.FecIni TAG FecIni
+***** (68)
+SQLEXEC(ConnMysql,"Select * from RXPorc","Cur_RXPorc")
+***** (69)
+SQLEXEC(ConnMysql,"Select * from Sueter","Cur_Sueter")
+***** (70)
+SQLEXEC(ConnMysql,"Select * from Usuarios","Cur_usuarios")
+INDEX on Cur_Usuarios.NomUsua TAG NomUsua
+INDEX on Cur_Usuarios.CedUsua TAG CedUsua	
+***** (71)
+SQLEXEC(ConnMysql,"Select * from Vent_Modulo","Cur_Vent_Modulo")
+***** (72)
+SQLEXEC(ConnMysql,"Select * from Vent_Mod_Pend","Cur_Vent_Mod_Pend")
+***** (73)
+SQLEXEC(ConnMysql,"Select * from Vent_Mod_PendT","Cur_Vent_Mod_PendT")&& Temporal
+***** (74)
+SQLEXEC(ConnMysql,"Select * from Version_PN","Cur_Version_PN")
+***** (75)
+SQLEXEC(ConnMysql,"Select * from Reg_FaseFSem","Cur_Reg_FaseFSem")
+***** (76)
+SQLEXEC(ConnMysql,"Select * from Fase_AsignFSem","Cur_Fase_AsignFSem")
+***** (77)
+***** (78)
+***** (79)
+***** (80)	
+
+
+do curdir()+"\menu\Sesion.mpr"
+read events

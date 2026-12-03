@@ -1,0 +1,1 @@
+Copiar las fuentes que están en la carpeta FONTS, a la carpeta FONTS de Windows
